@@ -1,0 +1,50 @@
+# Example Toolboxfile — run it with:  ../toolbox.sh   (from this directory)
+#                              or:  toolbox.sh examples/
+#
+# A Toolboxfile is plain bash. Everything the menu can do is written here
+# (or in a plugin); the engine itself has no tools.
+
+TOOLBOX_NAME="DEMO"
+
+# toolbox_item <icon> <label> <description> <command> [args...]
+toolbox_item "📦" "Disk usage"     "df -h"                        paused df -h
+toolbox_item "📅" "Calendar"       "this month"                   paused cal
+toolbox_item "📝" "Notes"          "edit notes.txt in \$EDITOR"   edit_notes
+toolbox_item "🔎" "Find a file"    "pick one, see where it lives" find_file
+
+edit_notes() {
+  "${EDITOR:-vi}" "${TOOLBOX_DIR}/notes.txt"
+}
+
+# A panel of your own: ui_select shows a full-screen picker inside the same
+# frame as the menu, and section/sline draw a framed result screen.
+find_file() {
+  UI_TITLE="DEMO  find a file"
+  ui_select "$(cd "$TOOLBOX_DIR" && find . -type f | sed 's|^\./||' | sort)" \
+    "file" "Enter = show details · Esc = back" || return 0
+  section "File details"
+  sline "${GREEN}✔${NC}" "Name: ${UI_RESULT}"
+  sline "${CYAN}▸${NC}" "Size: $(wc -c < "${TOOLBOX_DIR}/${UI_RESULT}" | tr -d ' ') bytes"
+  pause_close
+}
+
+# Plugins: reusable pieces kept in their own files. This one comes from
+# ./toolbox.d/hello.sh, the first place toolbox_plugin looks.
+toolbox_plugin hello
+
+# The side panel: a second list on the right half of the menu, opened with
+# Tab or →. Here it lists the plugins next to this file.
+toolbox_side_panel "PLUGINS" list_plugins open_plugins "toolbox.d"
+
+list_plugins() {
+  local f
+  for f in "${TOOLBOX_DIR}"/toolbox.d/*.sh; do
+    [[ -f "$f" ]] && basename "$f" .sh
+  done
+}
+
+open_plugins() {
+  UI_TITLE="DEMO  plugins"
+  ui_select "$(list_plugins)" "plugin" "Enter = read the source · Esc = back" || return 0
+  "${PAGER:-less}" "${TOOLBOX_DIR}/toolbox.d/${UI_RESULT}.sh"
+}
